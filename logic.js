@@ -28,11 +28,15 @@ function readWeather(hourly) {
   return { feels, rain, kind: feels < 10 || rain >= 50 ? 'coat' : feels < 18 ? 'hood' : 'none' };
 }
 
+// A morning scores (goals, win, alone, gift) only after a parent approved its mood: mood is true, false, or missing while it waits.
+const soloDay = r => !!(r?.solo && r.mood);
+const unapproved = (s, since) => Object.keys(s.log).filter(k => k >= since && s.log[k].end && !s.log[k].mood).sort();
+
 const giftList = s => s.cfg.gifts.filter(g => g.text.trim() && g.n > 0).sort((a, b) => a.n - b.n);
 // Gifts open in order, by the number of mornings done alone this month.
 function giftFor(s, k) {
   const month = Object.keys(s.log).filter(x => x.slice(0, 7) === k.slice(0, 7));
-  const solo = month.filter(x => s.log[x].solo).length;
+  const solo = month.filter(x => soloDay(s.log[x])).length;
   const given = month.filter(x => x !== k && s.log[x].gift).length;
   const g = giftList(s)[given];
   return g && g.n <= solo ? g.text : null;
@@ -42,7 +46,7 @@ function giftFor(s, k) {
 function monthView(s, y, m, today) {
   const days = [], gifts = giftList(s);
   const keys = Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => dateKey(new Date(y, m, i + 1)));
-  let solo = keys.filter(k => s.log[k]?.solo).length, given = keys.filter(k => s.log[k]?.gift).length, ahead = 0;
+  let solo = keys.filter(k => soloDay(s.log[k])).length, given = keys.filter(k => s.log[k]?.gift).length, ahead = 0;
   for (const k of keys) {
     const rec = s.log[k], d = { k, rec, school: isSchool(s, k), gift: null };
     if (rec?.gift) d.gift = 'open';
@@ -59,10 +63,10 @@ function weekView(s, k) {
   const sun = addDays(k, -weekday(k));
   const days = Array.from({ length: 7 }, (_, i) => addDays(sun, i)).filter(x => isSchool(s, x) || s.log[x]?.end)
     .map(x => ({ k: x, rec: s.log[x]?.end ? s.log[x] : null }));
-  const done = days.filter(d => d.rec).map(d => d.rec);
+  const done = days.filter(d => d.rec).map(d => d.rec), ok = done.filter(r => r.mood);
   return {
-    days, done: done.length, solo: done.filter(r => r.solo).length, early: done.filter(r => inTime(s.cfg, r)).length,
-    goals: done.reduce((n, r) => n + Object.keys(r.done).length, 0),
+    days, done: ok.length, solo: ok.filter(soloDay).length, early: ok.filter(r => inTime(s.cfg, r)).length,
+    goals: ok.reduce((n, r) => n + Object.keys(r.done).length, 0),
     avg: done.length ? Math.round(done.reduce((n, r) => n + prepMinutes(r), 0) / done.length) : null,
     best: done.length ? done.reduce((a, r) => minutesOfDay(r.end) < minutesOfDay(a.end) ? r : a).end : null,
   };
@@ -76,4 +80,4 @@ function surprise(k) {
   return h % 3 === 0 ? SURPRISES[Math.floor(h / 3) % SURPRISES.length] : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { dateKey, addDays, weekday, isSchool, nextSchool, lastBag, bagDiff, readWeather, giftFor, monthView, weekView, surprise, hm, inTime };
+if (typeof module !== 'undefined') module.exports = { dateKey, addDays, weekday, isSchool, nextSchool, lastBag, bagDiff, readWeather, soloDay, unapproved, giftFor, monthView, weekView, surprise, hm, inTime };

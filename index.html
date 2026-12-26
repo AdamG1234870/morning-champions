@@ -91,6 +91,7 @@ section{padding:22px 18px}
 .bar u{position:absolute;inset-block:0;inset-inline-start:0;background:var(--ink);text-decoration:none}
 .row small{font-size:15px;font-weight:700;white-space:nowrap}
 .bar u.late{background:repeating-linear-gradient(135deg,#111 0 8px,#444 8px 16px)}
+.bar u.wait{background:none;border:3px dashed var(--ink);border-radius:9px}
 .month{background:#fff}
 .mhead{display:flex;align-items:center;justify-content:space-between}
 .mhead button{background:var(--ink);color:var(--y);border-radius:12px;width:48px;font:700 28px/1 var(--big)}
@@ -126,6 +127,8 @@ hr{border:0;border-top:2px solid var(--ink);width:100%;margin:8px 0 0}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="ball" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M20 12l7.6 5.5-2.9 9h-9.4l-2.9-9z" fill="#111"/><path d="M20 12V3M27.600 17.500l8.500-3M24.700 26.500l5.300 7.500M15.300 26.500L10 34M12.400 17.500l-8.500-3" stroke="#111" stroke-width="2.500"/><path d="M14 3l6 3.500L26 3M37 15l-3 6 3 5M32 33l-7 1-2 4M17 38l-2-4-7-1M3 26l3-5-3-6" fill="none" stroke="#111" stroke-width="2.500"/></symbol>
   <symbol id="ball2" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#8a8a8a" stroke-width="3"/><path d="M12 20.500l6 6 11-12" fill="none" stroke="#666" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="wait" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#111" stroke-width="3" stroke-dasharray="7 5"/><path d="M14.500 16a5.500 5.500 0 1 1 8 5q-2.500 1.500-2.500 4" fill="none" stroke="#111" stroke-width="3.500" stroke-linecap="round"/><circle cx="20" cy="30" r="2.200" fill="#111"/></symbol>
+  <symbol id="nope" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#8a8a8a" stroke-width="3"/><path d="M13 20h14" stroke="#666" stroke-width="4" stroke-linecap="round"/></symbol>
   <symbol id="gift" viewBox="0 0 40 40"><rect x="5" y="16" width="30" height="20" rx="2" fill="#1b62d1"/><rect x="20" y="16" width="15" height="20" rx="2" fill="#1550ad"/><rect x="3" y="11" width="34" height="8" rx="2" fill="#3b82f0"/><rect x="17" y="11" width="6" height="25" fill="#fff"/><path d="M20 11C10 11 9 3 14 3s6 8 6 8 1-8 6-8 4 8-6 8z" fill="none" stroke="#111" stroke-width="2.500"/></symbol>
   <symbol id="open" viewBox="0 0 40 40"><path d="M20 2l2 5 5-1-3 4 4 4-6 0-2 5-2-5-6 0 4-4-3-4 5 1z" fill="#fff" stroke="#111" stroke-width="1.500"/><rect x="5" y="20" width="30" height="17" rx="2" fill="#1b62d1"/><rect x="20" y="20" width="15" height="17" rx="2" fill="#1550ad"/><rect x="17" y="20" width="6" height="17" fill="#fff"/><path d="M4 20l-3-6 12-2 5 8zM36 20l3-6-12-2-5 8z" fill="#3b82f0"/></symbol>
 </svg>
@@ -135,7 +138,7 @@ hr{border:0;border-top:2px solid var(--ink);width:100%;margin:8px 0 0}
   <button data-tab="morning">הבוקר</button><button data-tab="calendar">הפתעות</button><button data-tab="parents">הורים</button>
 </nav>
 
-<script src="logic.js"></script>
+<!-- bump v with every logic.js change: phones cache each file on its own --><script src="logic.js?v=2"></script>
 <script>
 {
 const KEY = 'morning-champions-v1', MASTER = '7936';
@@ -150,6 +153,7 @@ const DEFAULTS = {
 };
 const $ = q => document.querySelector(q), app = $('#app');
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const dm = k => +k.slice(8) + '.' + +k.slice(5, 7);
 const use = id => `<svg aria-hidden="true" viewBox="0 0 40 40"><use href="#${id}"/></svg>`;
 const list = v => v.split(/[,،\n]/).map(x => x.trim()).filter(Boolean);
 const validCfg = c => c && Object.values(c.subjects).every(Array.isArray) && [c.gifts, c.soccerDays, c.soccerKit].every(Array.isArray) && c.gifts.every(g => typeof g.text === 'string') && /^\d\d:\d\d$/.test(c.deadline) && !!CITIES[c.city];
@@ -265,7 +269,8 @@ function scene(r, low) {
 }
 
 /* ---------- views ---------- */
-const banner = () => (saveFailed ? '<p class="note">הטלפון לא מאפשר לשמור, ולכן ההיסטוריה תיעלם. פתחו את האתר בחלון רגיל, לא בגלישה פרטית.</p>' : '') +
+const waiting = () => unapproved(state, addDays(today(), -31)).filter(k => k < today() && state.log[k].mood == null);
+const banner = () => (waiting().length ? `<p class="note">מחכים לאישור הורים: ${waiting().map(k => 'יום ' + DAYS[weekday(k)] + ' ' + dm(k)).join(', ')}. מאשרים במסך ״הורים״.</p>` : '') + (saveFailed ? '<p class="note">הטלפון לא מאפשר לשמור, ולכן ההיסטוריה תיעלם. פתחו את האתר בחלון רגיל, לא בגלישה פרטית.</p>' : '') +
   (linkNote ? `<p class="note">${linkNote}</p>` : '') +
   (state.cfg.sample ? '<p class="note">זו מערכת שעות לדוגמה. הורים: עדכנו אותה במסך ״הורים״ לפני הבוקר הראשון.</p>' : '') +
   (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? '<p class="note">כדי שההיסטוריה תישמר: לוחצים על שיתוף, ״הוספה למסך הבית״, ומעכשיו נכנסים רק מהאייקון.</p>' : '');
@@ -296,10 +301,17 @@ function finishCard(r) {
   const won = inTime(state.cfg, r), head = `<p>מוכן ב-${hm(r.end)}, אחרי ${prepMinutes(r)} דקות הכנה.</p>`;
   if (r.solo == null) return `<section class="task"><h1>שריקת סיום!</h1>${head}<p><b>איך היה הבוקר?</b> אומרים את האמת, שתי התשובות בסדר.</p>
     <div class="two"><button class="go" data-solo="1">הכול לבד</button><button class="go" data-solo="0">קצת עזרו לי</button></div></section>`;
+  if (!practice && r.mood == null) return `<section class="task"><h1>בדיקת VAR!</h1>${head}
+    <p><b>אבא או אמא:</b> ההתארגנות הייתה באווירה טובה? רק אחרי אישור שלכם הבוקר נספר, עם ${Object.keys(r.done).length} הגולים${won ? ' והניצחון על השעון' : ''}.</p>
+    <label><span class="lab">${state.cfg.pin ? 'קוד הורים' : 'הורים, בחרו קוד בן 4 ספרות'}</span><input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><p id="perr" role="alert"></p>
+    <div class="two"><button class="go" data-mood="1">כן, מאשרים</button><button class="go" data-mood="0">לא הפעם</button></div>
+    <p>אין הורה לידך? אפשר לאשר גם אחר כך.</p></section>`;
+  if (r.mood === false) return `<section class="task"><h1>שריקת סיום</h1>${head}<p>הפעם האווירה פחות הצליחה, ולכן הבוקר לא נספר. בבוקר הבא מתחילים משחק חדש, 0:0.</p>
+    <button class="go" data-tab="calendar">ללוח ההפתעות</button></section>`;
   const k = dayKey(), n = nextSchool(state, k), next = [0, 1].map(i => { const d = fromKey(k); return monthView(state, d.getFullYear(), d.getMonth() + i, today()); }).flat().find(d => d.gift === 'closed');
   return `<section class="task"><h1>${won ? 'ניצחון!' : 'סיימת הכול!'}</h1>${head}
     ${won ? '' : `<p>השעון ניצח הפעם. מחר מנצחים אותו לפני ${state.cfg.deadline.replace(/^0/, '')}.</p>`}
-    ${practice ? '<p class="note">זה היה אימון, ולכן הוא לא נשמר.</p><button class="go" id="stop">סיום האימון</button>' : `
+    ${practice ? '<p class="note">זה היה אימון, ולכן הוא לא נשמר. בבוקר אמיתי אבא או אמא גם מאשרים שהייתה אווירה טובה.</p><button class="go" id="stop">סיום האימון</button>' : `
     ${r.gift ? `<div class="giftbox">${use('open')}<div>נפתחה מתנה!<p>${esc(r.gift)}</p></div></div>` : ''}
     ${next ? `<p>${next.left === 1 ? 'עוד בוקר אחד לבד' : `עוד ${next.left} בקרים לבד`} והמתנה הבאה נפתחת.</p>` : ''}
     <button class="go" data-tab="calendar">${n && weekday(n) <= weekday(k) ? 'לסיכום השבוע' : 'ללוח ההפתעות'}</button>`}</section>`;
@@ -311,15 +323,15 @@ function morning() {
     const n = nextSchool(state, k), w = weekView(state, k);
     return `<div class="scene">${scene({ done: { wake: 1, teeth: 1, dress: 1, eat: 1, shoes: 1 }, items: {} })}</div><div class="scarf"></div>
       <section class="task">${banner()}<h1>${weekday(k) === 6 ? 'שבת שלום!' : 'היום חופש!'}</h1>
-      <p>${w.done ? `השבוע סיימת ${w.done} בקרים, ומתוכם ${w.solo} הכול לבד.` : 'אין משימות היום.'} ${n ? `המשחק הבא: יום ${DAYS[weekday(n)]}.` : ''}</p>
+      <p>${w.done ? `השבוע נספרו לך ${w.done} בקרים, ומתוכם ${w.solo} הכול לבד.` : 'אין משימות היום.'} ${n ? `המשחק הבא: יום ${DAYS[weekday(n)]}.` : ''}</p>
       ${w.done ? '<button class="go" data-tab="calendar">לסיכום השבוע</button>' : ''}<button class="${w.done ? 'alt' : 'go'}" id="practice">משחק אימון</button></section>`;
   }
   const t = tasks(), i = t.findIndex(x => !r.done[x.id]), over = r.end ? !inTime(state.cfg, r) : minutesOfDay(Date.now()) >= deadlineMinutes(state.cfg);
   return `<header class="score"><span>${esc(state.cfg.name)}</span><b>${Object.keys(r.done).length} : ${over && !practice ? 1 : 0}</b><span>השעון</span></header>
     <div class="clock"><div><strong id="c-now"></strong>השעה</div><div><strong id="c-prep"></strong>זמן הכנה</div><div id="c-box"><strong id="c-left"></strong><span id="c-lab"></span></div></div>
-    <div class="scene">${scene(r, !r.end && t[i].items?.length > 2)}</div><div class="scarf"></div>
+    <div class="scene">${scene(r, r.end ? !practice && r.solo != null && r.mood == null : t[i].items?.length > 2)}</div><div class="scarf"></div>
     ${r.end ? finishCard(r) : taskCard(t[i], i, r)}
-    <section class="lineup"><h2>${practice ? 'משימות האימון' : `המשימות של יום ${DAYS[weekday(k)]}`}</h2><ol>${t.map((x, j) => `<li class="${r.done[x.id] ? 'done' : j === i ? 'now' : ''}"><i>${r.done[x.id] ? '✓' : j + 1}</i><span>${esc(x.short || x.name)}${x.bag && !r.end ? bagLine(x.bag) : ''}</span>${r.done[x.id] ? `<time>${hm(r.done[x.id])}</time>` : ''}</li>`).join('')}</ol>
+    <section class="lineup"><h2>${practice ? 'משימות האימון' : `המשימות של יום ${DAYS[weekday(k)]}`}</h2><ol>${t.map((x, j) => `<li class="${r.done[x.id] ? 'done' : j === i ? 'now' : ''}"><i>${r.done[x.id] ? '✓' : j + 1}</i><span>${esc(x.short || x.name)}${x.bag && !r.end ? bagLine(x.bag) : ''}</span>${r.done[x.id] ? `<time>${hm(r.done[x.id])}</time>` : ''}</li>`).join('')}${practice ? '' : `<li class="${r.mood ? 'done' : r.end && r.mood == null ? 'now' : ''}"><i>${r.mood ? '✓' : t.length + 1}</i><span>אישור הורים<small>התארגנות באווירה טובה. רק עם אישור הבוקר נספר.</small></span></li>`}</ol>
     ${practice && !r.end ? '<button class="link" id="stop">לעצור את האימון</button>' : ''}</section>`;
 }
 
@@ -328,23 +340,23 @@ function calendar() {
   month ||= [now.getFullYear(), now.getMonth()];
   const [y, m] = month, days = monthView(state, y, m, k), next = days.find(d => d.gift === 'closed');
   const max = Math.max(45, ...w.days.filter(d => d.rec).map(d => prepMinutes(d.rec)));
-  const solo = days.filter(d => d.rec?.solo).length;
+  const solo = days.filter(d => soloDay(d.rec)).length, open = w.days.some(d => d.rec && !d.rec.mood);
   return `<section><h1>השבוע של ${esc(state.cfg.name)}</h1>
-    <div class="nums"><div><b>${w.done}/${w.days.length}</b>בקרים שהושלמו</div><div><b>${w.solo}</b>הכול לבד</div><div><b>${w.avg == null ? '–' : w.avg}</b>דקות הכנה בממוצע</div><div><b>${w.best ? hm(w.best) : '–'}</b>שיא מוכנות</div></div>
-    ${w.days.map(d => `<div class="row"><b>${DAYS[weekday(d.k)]}</b><div class="bar">${d.rec ? `<u class="${inTime(state.cfg, d.rec) ? '' : 'late'}" style="width:${prepMinutes(d.rec) / max * 100}%"></u>` : ''}</div><small>${d.rec ? `${hm(d.rec.end)} (${prepMinutes(d.rec)} דק׳)` : d.k < k ? 'לא הושלם' : d.k === k ? 'היום' : ''}</small></div>`).join('')}
-    <p style="margin-top:12px">${w.done ? 'ליד כל יום: שעת המוכנות וזמן ההכנה. ' : ''}${w.done ? `${w.goals} גולים השבוע, ו-${w.early} ניצחונות על השעון לפני ${state.cfg.deadline.replace(/^0/, '')}.` : 'הבוקר הראשון שתסיים יופיע כאן.'}</p></section>
+    <div class="nums"><div><b>${w.done}/${w.days.length}</b>בקרים שנספרו</div><div><b>${w.solo}</b>הכול לבד</div><div><b>${w.avg == null ? '–' : w.avg}</b>דקות הכנה בממוצע</div><div><b>${w.best ? hm(w.best) : '–'}</b>שיא מוכנות</div></div>
+    ${w.days.map(d => `<div class="row"><b>${DAYS[weekday(d.k)]}</b><div class="bar">${d.rec ? `<u class="${!d.rec.mood ? 'wait' : inTime(state.cfg, d.rec) ? '' : 'late'}" style="width:${prepMinutes(d.rec) / max * 100}%"></u>` : ''}</div><small>${d.rec ? `${hm(d.rec.end)} (${prepMinutes(d.rec)} דק׳)` : d.k < k ? 'לא הושלם' : d.k === k ? 'היום' : ''}</small></div>`).join('')}
+    <p style="margin-top:12px">${w.avg != null ? 'ליד כל יום: שעת המוכנות וזמן ההכנה. ' : ''}${open ? 'מסגרת מקווקוות: בוקר בלי אישור הורים, שלא נספר. ' : ''}${w.avg != null ? `${w.goals} גולים השבוע, ו-${w.early} ניצחונות על השעון לפני ${state.cfg.deadline.replace(/^0/, '')}.` : 'הבוקר הראשון שתסיים יופיע כאן.'}</p></section>
     <div class="scarf"></div>
     <section class="month"><div class="mhead"><button data-m="-1" aria-label="החודש הקודם">‹</button><h2>${new Date(y, m).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}</h2><button data-m="1" aria-label="החודש הבא">›</button></div>
     <p style="margin-top:10px">${next ? (next.left === 1 ? 'עוד בוקר אחד לבד פותח את המתנה הבאה.' : `עוד ${next.left} בקרים לבד פותחים את המתנה הבאה.`) : `${solo} בקרים לבד החודש.`}</p>
     <div class="grid">${['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map(x => `<em>${x}׳</em>`).join('')}${'<span></span>'.repeat(new Date(y, m, 1).getDay())}${days.map(d => {
-      const icon = d.gift === 'open' ? 'open' : d.gift === 'closed' ? 'gift' : d.rec?.end ? (d.rec.solo ? 'ball' : 'ball2') : '';
-      const what = { open: 'מתנה פתוחה', gift: 'מתנה סגורה', ball: 'הכול לבד', ball2: 'הושלם עם עזרה' }[icon] || '';
+      const icon = d.gift === 'open' ? 'open' : d.gift === 'closed' ? 'gift' : d.rec?.end ? (d.rec.mood ? (d.rec.solo ? 'ball' : 'ball2') : d.rec.mood === false ? 'nope' : 'wait') : '';
+      const what = { open: 'מתנה פתוחה', gift: 'מתנה סגורה', ball: 'הכול לבד', ball2: 'הושלם עם עזרה', wait: 'מחכה לאישור הורים', nope: 'לא נספר' }[icon] || '';
       const c = `day ${d.school || d.rec?.end ? '' : 'no'} ${d.k === k ? 'today' : ''} ${d.gift ? 'gift' : ''}`, n = +d.k.slice(8);
       return icon ? `<button class="${c}" data-day="${d.k}" aria-label="${n}, ${what}">${n}${use(icon)}</button>` : `<div class="${c}">${n}</div>`;
     }).join('')}</div>
     <div id="msg" role="status"></div>
-    <div class="key"><span>${use('ball')}הכול לבד</span><span>${use('ball2')}עם קצת עזרה</span><span>${use('gift')}מתנה מחכה</span><span>${use('open')}מתנה פתוחה</span></div>
-    <p style="margin-top:12px;font-size:15px">פספסת בוקר? המתנה לא נעלמת, היא רק זזה ליום הבא.</p></section>`;
+    <div class="key"><span>${use('ball')}הכול לבד</span><span>${use('ball2')}עם קצת עזרה</span><span>${use('wait')}מחכה לאישור הורים</span><span>${use('nope')}לא נספר</span><span>${use('gift')}מתנה מחכה</span><span>${use('open')}מתנה פתוחה</span></div>
+    <p style="margin-top:12px;font-size:15px">בוקר נספר אחרי שאבא או אמא מאשרים שהייתה אווירה טובה. פספסת בוקר? המתנה לא נעלמת, היא רק זזה ליום הבא.</p></section>`;
 }
 
 function parents() {
@@ -352,9 +364,11 @@ function parents() {
   if (!unlocked) return `<section class="task"><h1>הורים</h1><p>${c.pin ? 'הקלידו את הקוד בן 4 הספרות.' : 'בחרו קוד בן 4 ספרות, כדי שהמתנות יישארו הפתעה.'}</p>
     <label>קוד<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="go" id="unlock">כניסה</button><p id="perr" role="alert"></p></section>`;
   return `<section class="form"><h1>הגדרות הורים</h1><p class="hint">כל שינוי נשמר מיד במכשיר הזה.</p>
-    <h3>מערכת שעות</h3><p class="hint">מפרידים בפסיקים. יום ריק הוא יום בלי בית ספר.</p>
+    <h3>אישור בקרים</h3><p class="hint">בוקר נספר רק אם אישרתם שההתארגנות הייתה באווירה טובה. אפשר לאשר גם בדיעבד, עד חודש אחורה.</p>
+    ${unapproved(state, addDays(today(), -31)).map(k => { const x = state.log[k]; return `<div><span class="lab">יום ${DAYS[weekday(k)]} ${dm(k)}, מוכן ב-${hm(x.end)}, ${x.solo ? 'הכול לבד' : x.solo == null ? 'לא סימן אם לבד' : 'עם עזרה'}${x.mood === false ? ' (לא אושר)' : ''}</span><div class="two"><button class="dark" data-mood="1" data-k="${k}">לאשר</button>${x.mood === false ? '' : `<button class="alt" style="border:2px solid" data-mood="0" data-k="${k}">לא לאשר</button>`}</div></div>`; }).join('') || '<p>אין בקרים שמחכים לאישור.</p>'}<p id="amsg" role="status"></p>
+    <hr><h3>מערכת שעות</h3><p class="hint">מפרידים בפסיקים. יום ריק הוא יום בלי בית ספר.</p>
     ${[0, 1, 2, 3, 4, 5].map(d => `<label>יום ${DAYS[d]}<input id="s${d}" data-set="sub:${d}" value="${esc((c.subjects[d] || []).join(', '))}"></label>`).join('')}
-    <hr><h3>מתנות החודש</h3><p class="hint">מספר הבקרים לבד בחודש שפותח כל מתנה, ומה המתנה. מתחיל מחדש בכל חודש.</p>
+    <hr><h3>מתנות החודש</h3><p class="hint">מספר הבקרים לבד בחודש, עם אישור שלכם, שפותח כל מתנה, ומה המתנה. מתחיל מחדש בכל חודש.</p>
     ${c.gifts.map((g, i) => `<div class="gr"><input id="gn${i}" aria-label="אחרי כמה בקרים, מתנה ${i + 1}" type="number" inputmode="numeric" min="0" max="27" data-set="gn:${i}" value="${+g.n || ''}"><input id="gt${i}" aria-label="מתנה ${i + 1}" data-set="gt:${i}" value="${esc(g.text)}"></div>`).join('')}
     <hr><h3>הבוקר</h3>
     <label>שם<input id="nm" data-set="name" value="${esc(c.name)}"></label>
@@ -413,6 +427,14 @@ function kick(id) {
   $('#pitch').classList.add('kick'); $('#go').disabled = true;
   setTimeout(() => { busy = false; render(); if (rec().end) confetti(); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1750);
 }
+// Shared by the parents screen and the morning approval. Returns what is wrong, or '' when the code is right.
+function badPin() {
+  const v = $('#pin').value, c = state.cfg;
+  if (!/^\d{4}$/.test(v)) return 'צריך 4 ספרות.';
+  if (c.pin && v !== c.pin && v !== MASTER) return 'הקוד לא נכון.';
+  c.pin = v === MASTER ? '' : v; save(); return '';
+}
+function approve(k, ok) { const x = state.log[k]; x.mood = ok; x.gift = soloDay(x) ? giftFor(state, k) : null; save(); }
 const startPractice = () => { const k = nextSchool(state, today()); if (!k) return; practice = { k, rec: { done: {}, items: {} } }; tab = 'morning'; render(); scrollTo(0, 0); };
 const sure = b => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'בטוחים? לחצו שוב'; return false; };
 async function give(text, share, msg) {
@@ -427,12 +449,18 @@ document.addEventListener('click', e => {
   if (d.tab) { tab = d.tab; month = null; if (tab !== 'parents') unlocked = false; render(); scrollTo(0, 0); }
   else if (d.item) { edit(r => { const id = tasks().find(x => !r.done[x.id]).id, a = r.items[id] ||= [], i = a.indexOf(d.item); i < 0 ? a.push(d.item) : a.splice(i, 1); }); render(); app.querySelectorAll('[data-item]').forEach(x => x.dataset.item === d.item && x.focus({ preventScroll: true })); }
   else if (d.wx) { edit(r => { r.wx = { kind: d.wx }; }); render(); }
-  else if (d.solo) { edit(r => { r.solo = d.solo === '1'; }); if (!practice) edit(r => { r.gift = r.solo ? giftFor(state, today()) : null; }); render(); confetti(); }
+  else if (d.solo) { edit(r => { r.solo = d.solo === '1'; }); if (!practice && r.mood) approve(today(), true); render(); if (practice) confetti(); }
+  else if (d.mood) {
+    const k = d.k || today(), ok = d.mood === '1', bad = unlocked ? '' : badPin();
+    if (bad) { $('#perr').textContent = bad; return; }
+    approve(k, ok); render(); if (ok) confetti();
+    if (d.k) $('#amsg').textContent = ok ? 'אושר, הבוקר נספר.' + (state.log[k].gift ? ' נפתחה מתנה: ' + state.log[k].gift : '') : 'סומן שהבוקר לא נספר.';
+  }
   else if (d.m) { month = [new Date(month[0], month[1] + +d.m).getFullYear(), new Date(month[0], month[1] + +d.m).getMonth()]; render(); }
   else if (d.day) {
     const x = monthView(state, month[0], month[1], today()).find(x => x.k === d.day);
     $('#msg').innerHTML = x.gift === 'closed' ? `<div class="giftbox">${use('gift')}<p>${x.left === 1 ? 'עוד בוקר אחד לבד והיא נפתחת!' : `עוד ${x.left} בקרים לבד והיא נפתחת!`}</p></div>`
-      : x.gift ? `<div class="giftbox">${use('open')}<p>${esc(x.rec.gift)}</p></div>` : `<p class="note" style="background:var(--pale)">יום ${DAYS[weekday(x.k)]}: מוכן ב-${hm(x.rec.end)}, אחרי ${prepMinutes(x.rec)} דקות.</p>`;
+      : x.gift ? `<div class="giftbox">${use('open')}<p>${esc(x.rec.gift)}</p></div>` : `<p class="note" style="background:var(--pale)">יום ${DAYS[weekday(x.k)]}: מוכן ב-${hm(x.rec.end)}, אחרי ${prepMinutes(x.rec)} דקות.${x.rec.mood ? '' : x.rec.mood === false ? ' הבוקר לא נספר.' : ' מחכה לאישור במסך ״הורים״.'}</p>`;
     $('#msg').scrollIntoView({ block: 'nearest' });
   }
   else if (d.off != null) {
@@ -448,10 +476,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'practice') startPractice();
   else if (b.id === 'stop') { practice = null; render(); scrollTo(0, 0); }
   else if (b.id === 'unlock') {
-    const v = $('#pin').value, c = state.cfg;
-    if (!/^\d{4}$/.test(v)) $('#perr').textContent = 'צריך 4 ספרות.';
-    else if (c.pin && v !== c.pin && v !== MASTER) $('#perr').textContent = 'הקוד לא נכון.';
-    else { if (!c.pin || v === MASTER) c.pin = v === MASTER ? '' : v; save(); unlocked = true; render(); }
+    const bad = badPin(); if (bad) $('#perr').textContent = bad; else { unlocked = true; render(); }
   }
   else if (b.id === 'share') give(location.origin + location.pathname + '#s=' + pack({ ...state.cfg, at: Date.now() }), true, '#smsg');
   else if (b.id === 'backup') give(pack(state), false, '#hmsg');
@@ -464,7 +489,7 @@ document.addEventListener('click', e => {
   }
   else if (b.id === 'reset' && sure(b)) { delete state.log[today()]; save(); b.textContent = 'הבוקר של היום אופס'; }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('#unlock').click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('#unlock')?.click(); });
 document.addEventListener('change', e => {
   const s = e.target.dataset.set; if (!s) return;
   const c = state.cfg, [k, i] = s.split(':'), v = e.target.value;

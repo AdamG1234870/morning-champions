@@ -2,7 +2,7 @@
 const a = require('assert'), L = require('./logic.js');
 const S = () => ({ cfg: { deadline: '07:30', subjects: { 0: ['א', 'ב'], 1: ['ב', 'ג'], 2: ['א'], 3: ['א'], 4: ['א'], 5: ['ד'] }, gifts: [{ n: 4, text: 'שני' }, { n: 2, text: 'ראשון' }, { n: 9, text: ' ' }] }, log: {} });
 const at = (k, h, m) => { const [y, mo, d] = k.split('-').map(Number); return +new Date(y, mo - 1, d, h, m); };
-const day = (k, h, m, solo) => ({ done: { wake: at(k, 6, 45), eat: 1 }, end: at(k, h, m), solo, bag: ['א'] });
+const day = (k, h, m, solo) => ({ done: { wake: at(k, 6, 45), eat: 1 }, end: at(k, h, m), solo, mood: true, bag: ['א'] });
 
 // bag: the difference only; first time everything goes in
 a.deepEqual(L.bagDiff(['א', 'ב'], ['ב', 'ג']), { out: ['א'], in: ['ג'], stay: ['ב'] });
@@ -35,6 +35,18 @@ s.log['2027-01-03'] = day('2027-01-03', 7, 0, true); a.equal(L.giftFor(s, '2027-
 const v = L.weekView(s, '2026-12-05');
 a.deepEqual([v.days.length, v.done, v.solo, v.early, v.avg, L.hm(v.best)], [6, 2, 2, 1, 40, '7:10']);
 a.equal(L.inTime(s.cfg, day('2026-12-02', 7, 30, true)), false, '7:30 itself is not before 7:30');
+
+// no parent approval, no score: the times are still measured
+for (const mood of [undefined, false]) {
+  s = S(); for (const k of ['2026-12-01', '2026-12-02']) s.log[k] = { ...day(k, 7, 10, true), mood };
+  const u = L.weekView(s, '2026-12-05');
+  a.deepEqual([u.done, u.solo, u.early, u.goals, u.avg], [0, 0, 0, 0, 25]);
+  a.equal(L.giftFor(s, '2026-12-02'), null);
+  a.deepEqual(L.unapproved(s, '2026-12-02'), ['2026-12-02']);
+  s.log['2026-12-02'].mood = true; a.equal(L.giftFor(s, '2026-12-02'), null, 'one of two approved');
+  s.log['2026-12-01'].mood = true; a.equal(L.giftFor(s, '2026-12-01'), 'ראשון', 'a late approval opens the gift');
+  a.deepEqual(L.unapproved(s, '2026-12-01'), []);
+}
 
 // surprises: stable per date, on some mornings only
 const n = Array.from({ length: 300 }, (_, i) => L.surprise(L.addDays('2026-12-27', i))).filter(Boolean).length;
